@@ -27,7 +27,7 @@ func TestCreatePedidoHappyPath(t *testing.T) {
 
 	pedidoNew, err := CreatePedido(pedidoRepo, productRepo, items)
 	if err != nil {
-		t.Fatalf("CreateOrder: err = %v", err)
+		t.Fatalf("CreatePedido: err = %v", err)
 	}
 	total := productPrice * float64(quantity)
 	if pedidoNew.GetTotal() != total {
@@ -42,6 +42,54 @@ func TestCreatePedidoHappyPath(t *testing.T) {
 	gotPedido, _ := pedidoRepo.FindByID(pedidoNew.GetID())
 	if gotPedido.GetID() != pedidoNew.GetID() {
 		t.Error("pedido no persistido correctamente")
+	}
+}
+
+func TestCreatePedidoHappyPathMultiplesItems(t *testing.T) {
+	productRepo := memory.NewProductRepository()
+	pedidoRepo := memory.NewPedidoRepository()
+
+	productName1 := "Laptop"
+	productPrice1 := 999.0
+	productStock1 := 10
+	productNew1, _ := product.NewProduct(productName1, productPrice1, productStock1)
+	_ = productRepo.Save(productNew1)
+	productID1 := productNew1.GetId()
+
+	productName2 := "Mouse"
+	productPrice2 := 29.99
+	productStock2 := 50
+	productNew2, _ := product.NewProduct(productName2, productPrice2, productStock2)
+	_ = productRepo.Save(productNew2)
+	productID2 := productNew2.GetId()
+
+	quantity1 := 2
+	quantity2 := 3
+	items := []PedidoItemInput{
+		{ProductID: productID1, Quantity: quantity1},
+		{ProductID: productID2, Quantity: quantity2},
+	}
+
+	pedidoNew, err := CreatePedido(pedidoRepo, productRepo, items)
+	if err != nil {
+		t.Fatalf("CreatePedido: err = %v", err)
+	}
+
+	wantTotal := productPrice1*float64(quantity1) + productPrice2*float64(quantity2)
+	if pedidoNew.GetTotal() != wantTotal {
+		t.Errorf("total = %f, want %f", pedidoNew.GetTotal(), wantTotal)
+	}
+	if len(pedidoNew.GetItems()) != 2 {
+		t.Errorf("len(items) = %d, want 2", len(pedidoNew.GetItems()))
+	}
+
+	gotP1, _ := productRepo.FindByID(productID1)
+	gotP2, _ := productRepo.FindByID(productID2)
+	if gotP1.GetStock() != 8 {
+		t.Errorf("stock Laptop = %d, want 8", gotP1.GetStock())
+	}
+	if gotP2.GetStock() != 47 {
+		t.Errorf("stock Mouse = %d, want 47", gotP2.GetStock())
 	}
 }
 
@@ -98,5 +146,45 @@ func TestCreatePedidoItemsVacios(t *testing.T) {
 	}
 	if !errors.Is(err, pedido.ErrItemsVacios) {
 		t.Errorf("err = %v, want ErrItemsVacios", err)
+	}
+}
+
+func TestCreatePedidoItemsSliceVacio(t *testing.T) {
+	pedidoRepo := memory.NewPedidoRepository()
+	productRepo := memory.NewProductRepository()
+
+	_, err := CreatePedido(pedidoRepo, productRepo, []PedidoItemInput{})
+	if err == nil {
+		t.Fatal("esperado error ítems vacíos")
+	}
+	if !errors.Is(err, pedido.ErrItemsVacios) {
+		t.Errorf("err = %v, want ErrItemsVacios", err)
+	}
+}
+
+func TestCreatePedidoCantidadInvalida(t *testing.T) {
+	pedidoRepo := memory.NewPedidoRepository()
+	productRepo := memory.NewProductRepository()
+	p, _ := product.NewProduct("Laptop", 999, 10)
+	_ = productRepo.Save(p)
+
+	_, err := CreatePedido(pedidoRepo, productRepo, []PedidoItemInput{
+		{ProductID: p.GetId(), Quantity: 0},
+	})
+	if err == nil {
+		t.Fatal("esperado error cantidad inválida")
+	}
+	if !errors.Is(err, pedido.ErrCantidadInvalida) {
+		t.Errorf("err = %v, want ErrCantidadInvalida", err)
+	}
+
+	_, err = CreatePedido(pedidoRepo, productRepo, []PedidoItemInput{
+		{ProductID: p.GetId(), Quantity: -1},
+	})
+	if err == nil {
+		t.Fatal("esperado error cantidad inválida (negativa)")
+	}
+	if !errors.Is(err, pedido.ErrCantidadInvalida) {
+		t.Errorf("err = %v, want ErrCantidadInvalida", err)
 	}
 }
