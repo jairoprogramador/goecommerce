@@ -1,8 +1,17 @@
+// Package main API REST e-commerce (productos y pedidos).
+//
+//	@title			Go E-commerce API
+//	@version		1.0
+//	@description	API REST para productos y pedidos. Soporta Idempotency Key en POST /orders.
+//	@host			localhost:8080
+//	@BasePath		/
+//	@schemes		http
 package main
 
 import (
 	"log"
 
+	_ "github.com/jairoprogramador/goecommerce/docs" // genera Swagger con: swag init -g cmd/api/main.go
 	"github.com/jairoprogramador/goecommerce/internal/infrastructure/http"
 	"github.com/jairoprogramador/goecommerce/internal/infrastructure/http/handlers"
 	"github.com/jairoprogramador/goecommerce/internal/infrastructure/idempotency"

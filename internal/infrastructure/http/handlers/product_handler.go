@@ -62,6 +62,17 @@ func validarInputProduct(name string, price float64, stock int) (ok bool, code i
 	return true, 0, ""
 }
 
+// Create godoc
+//
+//	@Summary		Crear producto
+//	@Tags			products
+//	@Accept			json
+//	@Produce		json
+//	@Param			body	body		CreateProductRequest	true	"Datos del producto"
+//	@Success		201		{object}	ProductResponse
+//	@Failure		400		{object}	map[string]string	"Input inválido"
+//	@Failure		422		{object}	map[string]string	"Regla de dominio violada"
+//	@Router			/products [post]
 func (h *ProductHandler) Create(c *gin.Context) {
 	var req CreateProductRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -81,6 +92,13 @@ func (h *ProductHandler) Create(c *gin.Context) {
 	c.JSON(http.StatusCreated, toResponse(p))
 }
 
+// List godoc
+//
+//	@Summary		Listar productos
+//	@Tags			products
+//	@Produce		json
+//	@Success		200	{array}		ProductResponse
+//	@Router			/products [get]
 func (h *ProductHandler) List(c *gin.Context) {
 	list, err := appproduct.ListProducts(h.repo)
 	if err != nil {
@@ -95,6 +113,16 @@ func (h *ProductHandler) List(c *gin.Context) {
 	c.JSON(http.StatusOK, out)
 }
 
+// GetByID godoc
+//
+//	@Summary		Obtener producto por ID
+//	@Tags			products
+//	@Produce		json
+//	@Param			id	path		string	true	"UUID del producto"
+//	@Success		200	{object}	ProductResponse
+//	@Failure		400	{object}	map[string]string	"ID inválido"
+//	@Failure		404	{object}	map[string]string	"Producto no encontrado"
+//	@Router			/products/{id} [get]
 func (h *ProductHandler) GetByID(c *gin.Context) {
 	idStr := c.Param("id")
 	id, err := uuid.Parse(idStr)
@@ -111,6 +139,19 @@ func (h *ProductHandler) GetByID(c *gin.Context) {
 	c.JSON(http.StatusOK, toResponse(p))
 }
 
+// Update godoc
+//
+//	@Summary		Actualizar producto
+//	@Tags			products
+//	@Accept			json
+//	@Produce		json
+//	@Param			id		path		string					true	"UUID del producto"
+//	@Param			body	body		UpdateProductRequest	true	"Datos a actualizar"
+//	@Success		200		{object}	ProductResponse
+//	@Failure		400		{object}	map[string]string	"Input inválido"
+//	@Failure		404		{object}	map[string]string	"Producto no encontrado"
+//	@Failure		422		{object}	map[string]string	"Regla de dominio violada"
+//	@Router			/products/{id} [put]
 func (h *ProductHandler) Update(c *gin.Context) {
 	idStr := c.Param("id")
 	id, err := uuid.Parse(idStr)
@@ -136,6 +177,15 @@ func (h *ProductHandler) Update(c *gin.Context) {
 	c.JSON(http.StatusOK, toResponse(p))
 }
 
+// Delete godoc
+//
+//	@Summary		Eliminar producto
+//	@Tags			products
+//	@Param			id	path		string	true	"UUID del producto"
+//	@Success		204	"No content"
+//	@Failure		400	{object}	map[string]string	"ID inválido"
+//	@Failure		404	{object}	map[string]string	"Producto no encontrado"
+//	@Router			/products/{id} [delete]
 func (h *ProductHandler) Delete(c *gin.Context) {
 	idStr := c.Param("id")
 	id, err := uuid.Parse(idStr)

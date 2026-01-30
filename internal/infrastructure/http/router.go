@@ -2,12 +2,15 @@ package http
 
 import (
 	"github.com/gin-gonic/gin"
+	swaggerFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
 
 	"github.com/jairoprogramador/goecommerce/internal/infrastructure/http/handlers"
 )
 
 func Router(productHandler *handlers.ProductHandler, orderHandler *handlers.PedidoHandler) *gin.Engine {
 	r := gin.Default()
+	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 	products := r.Group("/products")
 	{
 		products.POST("", productHandler.Create)

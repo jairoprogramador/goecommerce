@@ -75,6 +75,20 @@ func pedidoToResponse(pedido *dompedido.Pedido) PedidoResponse {
 	}
 }
 
+// Create godoc
+//
+//	@Summary		Crear pedido
+//	@Tags			orders
+//	@Accept			json
+//	@Produce		json
+//	@Param			Idempotency-Key	header		string				false	"Clave única para evitar pedidos duplicados (reintentos)"
+//	@Param			body			body		CreatePedidoRequest	true	"Items del pedido (product_id, quantity)"
+//	@Success		201				{object}	PedidoResponse
+//	@Failure		400				{object}	map[string]string	"Input inválido"
+//	@Failure		404				{object}	map[string]string	"Producto no encontrado"
+//	@Failure		409				{object}	map[string]string	"Stock insuficiente"
+//	@Failure		422				{object}	map[string]string	"Regla de dominio violada"
+//	@Router			/orders [post]
 func (h *PedidoHandler) Create(c *gin.Context) {
 	idempotencyKey := c.GetHeader(IdempotencyKeyHeader)
 	if idempotencyKey != "" {
@@ -127,6 +141,16 @@ func (h *PedidoHandler) Create(c *gin.Context) {
 	c.JSON(http.StatusCreated, response)
 }
 
+// GetByID godoc
+//
+//	@Summary		Obtener pedido por ID
+//	@Tags			orders
+//	@Produce		json
+//	@Param			id	path		string	true	"UUID del pedido"
+//	@Success		200	{object}	PedidoResponse
+//	@Failure		400	{object}	map[string]string	"ID inválido"
+//	@Failure		404	{object}	map[string]string	"Pedido no encontrado"
+//	@Router			/orders/{id} [get]
 func (h *PedidoHandler) GetByID(c *gin.Context) {
 	idStr := c.Param("id")
 	id, err := uuid.Parse(idStr)
