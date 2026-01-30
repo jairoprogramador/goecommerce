@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -10,15 +11,27 @@ import (
 	dompedido "github.com/jairoprogramador/goecommerce/internal/domain/pedido"
 	domproduct "github.com/jairoprogramador/goecommerce/internal/domain/product"
 	"github.com/jairoprogramador/goecommerce/internal/infrastructure/http/errormap"
+	"github.com/jairoprogramador/goecommerce/internal/infrastructure/idempotency"
 )
 
+const IdempotencyKeyHeader = "Idempotency-Key"
+
 type PedidoHandler struct {
-	pedidoRepo  dompedido.PedidoRepository
-	productRepo domproduct.ProductRepository
+	pedidoRepo     dompedido.PedidoRepository
+	productRepo    domproduct.ProductRepository
+	idempotencySvc *idempotency.Service
 }
 
-func NewPedidoHandler(pedidoRepo dompedido.PedidoRepository, productRepo domproduct.ProductRepository) *PedidoHandler {
-	return &PedidoHandler{pedidoRepo: pedidoRepo, productRepo: productRepo}
+func NewPedidoHandler(
+	pedidoRepo dompedido.PedidoRepository,
+	productRepo domproduct.ProductRepository,
+	idempotencySvc *idempotency.Service,
+) *PedidoHandler {
+	return &PedidoHandler{
+		pedidoRepo:     pedidoRepo,
+		productRepo:    productRepo,
+		idempotencySvc: idempotencySvc,
+	}
 }
 
 type CreatePedidoRequest struct {
@@ -63,6 +76,14 @@ func pedidoToResponse(pedido *dompedido.Pedido) PedidoResponse {
 }
 
 func (h *PedidoHandler) Create(c *gin.Context) {
+	idempotencyKey := c.GetHeader(IdempotencyKeyHeader)
+	if idempotencyKey != "" {
+		if resp, exists := h.idempotencySvc.Get(idempotencyKey); exists {
+			c.Data(resp.StatusCode, "application/json", resp.Body)
+			return
+		}
+	}
+
 	var req CreatePedidoRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "input inválido: " + err.Error()})
@@ -91,7 +112,19 @@ func (h *PedidoHandler) Create(c *gin.Context) {
 		c.JSON(code, gin.H{"error": msg})
 		return
 	}
-	c.JSON(http.StatusCreated, pedidoToResponse(pedido))
+
+	response := pedidoToResponse(pedido)
+	responseBody, err := json.Marshal(response)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "error al serializar la respuesta"})
+		return
+	}
+
+	if idempotencyKey != "" {
+		h.idempotencySvc.Set(idempotencyKey, http.StatusCreated, responseBody)
+	}
+
+	c.JSON(http.StatusCreated, response)
 }
 
 func (h *PedidoHandler) GetByID(c *gin.Context) {

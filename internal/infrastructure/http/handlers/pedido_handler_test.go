@@ -11,16 +11,18 @@ import (
 	"github.com/google/uuid"
 
 	domproduct "github.com/jairoprogramador/goecommerce/internal/domain/product"
+	"github.com/jairoprogramador/goecommerce/internal/infrastructure/idempotency"
 	"github.com/jairoprogramador/goecommerce/internal/infrastructure/persistence/memory"
 )
 
 func setupPedidoHandler(productPrice float64, productStock int) (*PedidoHandler, uuid.UUID) {
 	productRepo := memory.NewProductRepository()
 	pedidoRepo := memory.NewPedidoRepository()
+	idempotencySvc := idempotency.NewService()
 	productName := "Laptop"
 	productNew, _ := domproduct.NewProduct(productName, productPrice, productStock)
 	_ = productRepo.Save(productNew)
-	return NewPedidoHandler(pedidoRepo, productRepo), productNew.GetId()
+	return NewPedidoHandler(pedidoRepo, productRepo, idempotencySvc), productNew.GetId()
 }
 
 func TestCreatePedidoHappyPath(t *testing.T) {
@@ -228,5 +230,57 @@ func TestGetPedidoByIDHappyPath(t *testing.T) {
 	}
 	if getRes.ID != pedidoID || getRes.Total != productPrice*float64(quantity) {
 		t.Errorf("response = %+v", getRes)
+	}
+}
+
+func TestCreatePedido_IdempotencyKey(t *testing.T) {
+	handler, productID := setupPedidoHandler(999, 10)
+	idempotencyKey := "test-key-12345"
+	body := CreatePedidoRequest{
+		Items: []PedidoItemRequest{
+			{ProductID: productID.String(), Quantity: 1},
+		},
+	}
+	bodyJSON, _ := json.Marshal(body)
+
+	// Primera petición: debe crear el pedido
+	req1 := httptest.NewRequest(http.MethodPost, "/orders", bytes.NewReader(bodyJSON))
+	req1.Header.Set("Content-Type", "application/json")
+	req1.Header.Set("Idempotency-Key", idempotencyKey)
+	rec1 := httptest.NewRecorder()
+	ctx1, _ := gin.CreateTestContext(rec1)
+	ctx1.Request = req1
+	handler.Create(ctx1)
+
+	if rec1.Code != http.StatusCreated {
+		t.Fatalf("Primera petición: code = %d, want 201", rec1.Code)
+	}
+	var res1 PedidoResponse
+	if err := json.NewDecoder(rec1.Body).Decode(&res1); err != nil {
+		t.Fatalf("decode primera respuesta: %v", err)
+	}
+	pedidoID1 := res1.ID
+
+	// Segunda petición con la misma key: debe devolver la misma respuesta sin crear otro pedido
+	req2 := httptest.NewRequest(http.MethodPost, "/orders", bytes.NewReader(bodyJSON))
+	req2.Header.Set("Content-Type", "application/json")
+	req2.Header.Set("Idempotency-Key", idempotencyKey)
+	rec2 := httptest.NewRecorder()
+	ctx2, _ := gin.CreateTestContext(rec2)
+	ctx2.Request = req2
+	handler.Create(ctx2)
+
+	if rec2.Code != http.StatusCreated {
+		t.Errorf("Segunda petición: code = %d, want 201", rec2.Code)
+	}
+	var res2 PedidoResponse
+	if err := json.NewDecoder(rec2.Body).Decode(&res2); err != nil {
+		t.Fatalf("decode segunda respuesta: %v", err)
+	}
+	if res2.ID != pedidoID1 {
+		t.Errorf("Segunda petición debe devolver el mismo pedido: ID1=%s, ID2=%s", pedidoID1, res2.ID)
+	}
+	if res2.Total != res1.Total {
+		t.Errorf("Total debe ser igual: Total1=%f, Total2=%f", res1.Total, res2.Total)
 	}
 }
