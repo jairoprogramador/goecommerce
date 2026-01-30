@@ -9,9 +9,11 @@ import (
 )
 
 func main() {
-	repo := memory.NewProductRepository()
-	productHandler := handlers.NewProductHandler(repo)
-	r := http.Router(productHandler)
+	productRepo := memory.NewProductRepository()
+	orderRepo := memory.NewPedidoRepository()
+	productHandler := handlers.NewProductHandler(productRepo)
+	orderHandler := handlers.NewPedidoHandler(orderRepo, productRepo)
+	r := http.Router(productHandler, orderHandler)
 	if err := r.Run(":8080"); err != nil {
 		log.Fatal(err)
 	}

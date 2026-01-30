@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 
 	"github.com/jairoprogramador/goecommerce/internal/infrastructure/persistence/memory"
 )
@@ -17,24 +18,29 @@ func setupHandler() *ProductHandler {
 	return NewProductHandler(repo)
 }
 
-func TestCreate_HappyPath(t *testing.T) {
-	h := setupHandler()
-	body := CreateProductRequest{Name: "Laptop", Price: 999.00, Stock: 10}
-	b, _ := json.Marshal(body)
-	req := httptest.NewRequest(http.MethodPost, "/products", bytes.NewReader(b))
+func TestCreateProductHappyPath(t *testing.T) {
+	handler := setupHandler()
+	name := "Laptop"
+	price := 999.00
+	stock := 10
+	body := CreateProductRequest{Name: name, Price: price, Stock: stock}
+
+	bodyJSON, _ := json.Marshal(body)
+	req := httptest.NewRequest(http.MethodPost, "/products", bytes.NewReader(bodyJSON))
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ctx, _ := gin.CreateTestContext(w)
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
 	ctx.Request = req
-	h.Create(ctx)
-	if w.Code != http.StatusCreated {
-		t.Errorf("Create: code = %d, want 201", w.Code)
+
+	handler.Create(ctx)
+	if recorder.Code != http.StatusCreated {
+		t.Errorf("Create: code = %d, want 201", recorder.Code)
 	}
 	var res ProductResponse
-	if err := json.NewDecoder(w.Body).Decode(&res); err != nil {
+	if err := json.NewDecoder(recorder.Body).Decode(&res); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
-	if res.Name != "Laptop" || res.Price != 999 || res.Stock != 10 {
+	if res.Name != name || res.Price != price || res.Stock != stock {
 		t.Errorf("response = %+v", res)
 	}
 	if res.ID == "" {
@@ -42,58 +48,70 @@ func TestCreate_HappyPath(t *testing.T) {
 	}
 }
 
-func TestCreate_ValidacionFallida_CantidadNegativa(t *testing.T) {
-	h := setupHandler()
-	body := CreateProductRequest{Name: "Laptop", Price: 999.00, Stock: -1}
-	b, _ := json.Marshal(body)
-	req := httptest.NewRequest(http.MethodPost, "/products", bytes.NewReader(b))
+func TestCreateProductStockNegativa(t *testing.T) {
+	handler := setupHandler()
+	name := "Laptop"
+	price := 999.00
+	stock := -1
+	body := CreateProductRequest{Name: name, Price: price, Stock: stock}
+
+	bodyJSON, _ := json.Marshal(body)
+	req := httptest.NewRequest(http.MethodPost, "/products", bytes.NewReader(bodyJSON))
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ctx, _ := gin.CreateTestContext(w)
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
 	ctx.Request = req
-	h.Create(ctx)
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("Create con stock negativo: code = %d, want 400", w.Code)
+
+	handler.Create(ctx)
+
+	if recorder.Code != http.StatusBadRequest {
+		t.Errorf("Create con stock negativo: code = %d, want 400", recorder.Code)
 	}
 }
 
-func TestCreate_ValidacionFallida_NombreVacio(t *testing.T) {
-	h := setupHandler()
-	body := CreateProductRequest{Name: "", Price: 999.00, Stock: 10}
-	b, _ := json.Marshal(body)
-	req := httptest.NewRequest(http.MethodPost, "/products", bytes.NewReader(b))
+func TestCreateProductNombreVacio(t *testing.T) {
+	handler := setupHandler()
+	name := ""
+	price := 999.00
+	stock := 10
+	body := CreateProductRequest{Name: name, Price: price, Stock: stock}
+	bodyJSON, _ := json.Marshal(body)
+	req := httptest.NewRequest(http.MethodPost, "/products", bytes.NewReader(bodyJSON))
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ctx, _ := gin.CreateTestContext(w)
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
 	ctx.Request = req
-	h.Create(ctx)
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("Create con nombre vacío: code = %d, want 400", w.Code)
+
+	handler.Create(ctx)
+	if recorder.Code != http.StatusBadRequest {
+		t.Errorf("Create con nombre vacío: code = %d, want 400", recorder.Code)
 	}
 }
 
-func TestGetByID_NotFound(t *testing.T) {
-	h := setupHandler()
-	req := httptest.NewRequest(http.MethodGet, "/products/550e8400-e29b-41d4-a716-446655440000", nil)
-	w := httptest.NewRecorder()
-	ctx, _ := gin.CreateTestContext(w)
+func TestGetProductByIDNotFound(t *testing.T) {
+	handler := setupHandler()
+	id := uuid.New()
+	req := httptest.NewRequest(http.MethodGet, "/products/"+id.String(), nil)
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
 	ctx.Request = req
-	ctx.Params = gin.Params{gin.Param{Key: "id", Value: "550e8400-e29b-41d4-a716-446655440000"}}
-	h.GetByID(ctx)
-	if w.Code != http.StatusNotFound {
-		t.Errorf("GetByID inexistente: code = %d, want 404", w.Code)
+	ctx.Params = gin.Params{gin.Param{Key: "id", Value: id.String()}}
+	handler.GetByID(ctx)
+	if recorder.Code != http.StatusNotFound {
+		t.Errorf("GetByID inexistente: code = %d, want 404", recorder.Code)
 	}
 }
 
-func TestDelete_NotFound(t *testing.T) {
-	h := setupHandler()
-	req := httptest.NewRequest(http.MethodDelete, "/products/550e8400-e29b-41d4-a716-446655440000", nil)
-	w := httptest.NewRecorder()
-	ctx, _ := gin.CreateTestContext(w)
+func TestDeleteProductNotFound(t *testing.T) {
+	handler := setupHandler()
+	id := uuid.New()
+	req := httptest.NewRequest(http.MethodDelete, "/products/"+id.String(), nil)
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
 	ctx.Request = req
-	ctx.Params = gin.Params{gin.Param{Key: "id", Value: "550e8400-e29b-41d4-a716-446655440000"}}
-	h.Delete(ctx)
-	if w.Code != http.StatusNotFound {
-		t.Errorf("Delete inexistente: code = %d, want 404", w.Code)
+	ctx.Params = gin.Params{gin.Param{Key: "id", Value: id.String()}}
+	handler.Delete(ctx)
+	if recorder.Code != http.StatusNotFound {
+		t.Errorf("Delete inexistente: code = %d, want 404", recorder.Code)
 	}
 }

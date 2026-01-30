@@ -12,6 +12,8 @@ var (
 	ErrStockInvalido        = errors.New("product: el stock debe ser mayor o igual a 0")
 	ErrNombreVacio          = errors.New("product: el nombre no puede ser vacío")
 	ErrProductoNoEncontrado = errors.New("product: producto no encontrado")
+	ErrIDInvalido           = errors.New("product: id inválido")
+	ErrCreatedAtInvalido    = errors.New("product: createdAt inválido")
 )
 
 type Product struct {
@@ -41,6 +43,26 @@ func NewProduct(name string, price float64, stock int) (*Product, error) {
 		price:     price,
 		stock:     stock,
 		createdAt: now,
+	}, nil
+}
+
+func HydrateProduct(id uuid.UUID, name string, price float64, stock int, createdAt time.Time) (*Product, error) {
+	if id == uuid.Nil {
+		return nil, ErrIDInvalido
+	}
+	if createdAt.IsZero() {
+		return nil, ErrCreatedAtInvalido
+	}
+	productNew, err := NewProduct(name, price, stock)
+	if err != nil {
+		return nil, err
+	}
+	return &Product{
+		id:        id,
+		name:      productNew.GetName(),
+		price:     productNew.GetPrice(),
+		stock:     productNew.GetStock(),
+		createdAt: createdAt,
 	}, nil
 }
 
