@@ -38,6 +38,18 @@ func NewPedido(items []*Item) (*Pedido, error) {
 	}, nil
 }
 
+func HydratePedido(id uuid.UUID, items []*Item, total float64, createdAt time.Time) (*Pedido, error) {
+	if len(items) == 0 {
+		return nil, ErrItemsVacios
+	}
+	return &Pedido{
+		id:        id,
+		items:     items,
+		total:     total,
+		createdAt: createdAt,
+	}, nil
+}
+
 func (o *Pedido) GetID() uuid.UUID        { return o.id }
 func (o *Pedido) GetItems() []*Item       { return o.items }
 func (o *Pedido) GetTotal() float64       { return o.total }
